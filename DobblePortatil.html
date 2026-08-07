@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Dobble Portátil</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #1a1a2e;
+            color: white;
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+        }
+        #placar {
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+        canvas {
+            background-color: #16213e;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="placar">Pontos: 0</div>
+    <canvas id="gameCanvas" width="800" height="500"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const placar = document.getElementById('placar');
+
+const SIMBOLOS = ['🍎', '⚽', '⭐', '🚗', '🐱', '🚀', '🎸'];
+
+// Matriz do Dobble
+const CARTAS = [
+    [0, 1, 2],
+    [0, 3, 4],
+    [0, 5, 6],
+    [1, 3, 5],
+    [1, 4, 6],
+    [2, 3, 6],
+    [2, 4, 5]
+];
+
+let pontos = 0;
+let simboloCorretoId = null;
+let botoesDireita = [];
+
+const POS_RELATIVAS = [
+    { x: 0, y: -45 },
+    { x: -45, y: 35 },
+    { x: 45, y: 35 }
+];
+
+function gerarNovaRodada() {
+    botoesDireita = [];
+
+    let idEsq = Math.floor(Math.random() * CARTAS.length);
+    let idDir;
+    do {
+        idDir = Math.floor(Math.random() * CARTAS.length);
+    } while (idEsq === idDir);
+
+    const cartaEsq = CARTAS[idEsq];
+    const cartaDir = CARTAS[idDir];
+
+    simboloCorretoId = cartaEsq.find(s => cartaDir.includes(s));
+
+    // Limpa a tela
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    desenharCarta(240, 250);
+    desenharCarta(560, 250);
+
+    cartaEsq.forEach((simId, i) => {
+        const x = 240 + POS_RELATIVAS[i].x;
+        const y = 250 + POS_RELATIVAS[i].y;
+        desenharSimbolo(SIMBOLOS[simId], x, y);
+    });
+
+    cartaDir.forEach((simId, i) => {
+        const x = 560 + POS_RELATIVAS[i].x;
+        const y = 250 + POS_RELATIVAS[i].y;
+        desenharSimbolo(SIMBOLOS[simId], x, y);
+        botoesDireita.push({ x: x, y: y, raio: 35, id: simId });
+    });
+}
+
+function desenharCarta(x, y) {
+    ctx.beginPath();
+    ctx.arc(x, y, 130, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f3460';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#e94560';
+    ctx.stroke();
+}
+
+function desenharSimbolo(texto, x, y) {
+    ctx.font = '55px serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(texto, x, y);
+}
+
+canvas.addEventListener('click', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const mouseX = e.clientX - rect.left;
+    const mouseY = e.clientY - rect.top;
+
+    botoesDireita.forEach(btn => {
+        const dist = Math.hypot(mouseX - btn.x, mouseY - btn.y);
+        if (dist < btn.raio) {
+            if (btn.id === simboloCorretoId) {
+                pontos++;
+            } else {
+                pontos = Math.max(0, pontos - 1);
+            }
+            placar.innerText = `Pontos: ${pontos}`;
+            gerarNovaRodada();
+        }
+    });
+});
+gerarNovaRodada();
+</script>
+
+</body>
+</html>
