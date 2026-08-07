@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jogo Dobble</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #1a1a2e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        #game-container {
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border-radius: 15px;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container"></div>
+
+<script>
+const config = {
+    type: Phaser.AUTO,
+    width: 800,
+    height: 600,
+    parent: 'game-container',
+    backgroundColor: '#16213e',
+    scene: {
+        preload: preload,
+        create: create,
+        update: update
+    }
+};
+
+const game = new Phaser.Game(config);
+
+const CARTAS = [
+    [0, 1, 2],
+    [0, 3, 4],
+    [0, 5, 6],
+    [1, 3, 5],
+    [1, 4, 6],
+    [2, 3, 6],
+    [2, 4, 5]
+];
+
+let pontos = 0;
+let textoPontos;
+let simboloCorretoId;
+let grupoCartaEsq;
+let grupoCartaDir;
+
+function preload() {
+    for (let i = 0; i < 7; i++) {
+        this.load.image(`simbolo_${i}`, `assets/${i + 1}.png`);
+    }
+}
+
+function create() {
+    const cena = this;
+
+    textoPontos = this.add.text(400, 40, 'Pontos: 0', {
+        fontSize: '32px',
+        color: '#ffffff',
+        fontStyle: 'bold'
+    }).setOrigin(0.5);
+
+    this.add.circle(240, 320, 140, 0x0f3460).setStrokeStyle(4, 0xe94560);
+    this.add.circle(560, 320, 140, 0x0f3460).setStrokeStyle(4, 0xe94560);
+
+    grupoCartaEsq = this.add.group();
+    grupoCartaDir = this.add.group();
+
+    gerarNovaRodada(this);
+}
+
+function update() {}
+
+function gerarNovaRodada(cena) {
+    // Limpa a rodada anterior
+    grupoCartaEsq.clear(true, true);
+    grupoCartaDir.clear(true, true);
+
+    // Sorteia duas cartas diferentes
+    let idCartaEsq = Phaser.Math.Between(0, CARTAS.length - 1);
+    let idCartaDir;
+    do {
+        idCartaDir = Phaser.Math.Between(0, CARTAS.length - 1);
+    } while (idCartaEsq === idCartaDir);
+
+    const cartaEsq = CARTAS[idCartaEsq];
+    const cartaDir = CARTAS[idCartaDir];
+
+    simboloCorretoId = cartaEsq.find(s => cartaDir.includes(s));
+
+    const posicoes = [
+        { x: 0, y: -50 },
+        { x: -50, y: 40 },
+        { x: 50, y: 40 }
+    ];
+
+    cartaEsq.forEach((simId, i) => {
+        const posX = 240 + posicoes[i].x;
+        const posY = 320 + posicoes[i].y;
+        const item = criarItemSimbolo(cena, posX, posY, simId, false);
+        grupoCartaEsq.add(item);
+    });
+
+    cartaDir.forEach((simId, i) => {
+        const posX = 560 + posicoes[i].x;
+        const posY = 320 + posicoes[i].y;
+        const item = criarItemSimbolo(cena, posX, posY, simId, true);
+        grupoCartaDir.add(item);
+    });
+}
+
+function criarItemSimbolo(cena, x, y, simId, clicavel) {
+    const item = cena.add.image(x, y, `simbolo_${simId}`);
+    item.setDisplaySize(70, 70);
+
+    item.setRotation(Phaser.Math.FloatBetween(-0.5, 0.5));
+    const escala = Phaser.Math.FloatBetween(0.8, 1.2);
+    item.setScale(item.scaleX * escala, item.scaleY * escala);
+
+    if (clicavel) {
+        item.setInteractive({ useHandCursor: true });
+
+        item.on('pointerover', () => item.setAlpha(0.7));
+        item.on('pointerout', () => item.setAlpha(1.0));
+
+        item.on('pointerdown', () => {
+            if (simId === simboloCorretoId) {
+                pontos++;
+                efeitoAcerto(cena, item.x, item.y);
+            } else {
+                pontos = Math.max(0, pontos - 1);
+                efeitoErro(cena);
+            }
+            textoPontos.setText(`Pontos: ${pontos}`);
+            gerarNovaRodada(cena);
+        });
+    }
+
+    return item;
+}
+function efeitoAcerto(cena, x, y) {
+    const txt = cena.add.text(x, y, '+1', { fontSize: '32px', color: '#2ecc71', fontStyle: 'bold' }).setOrigin(0.5);
+    cena.tweens.add({
+        targets: txt,
+        y: y - 50,
+        alpha: 0,
+        duration: 800,
+        onComplete: () => txt.destroy()
+    });
+}
+
+function efeitoErro(cena) {
+    cena.cameras.main.shake(150, 0.01);
+}
+</script>
+
+</body>
+</html>
