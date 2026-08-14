@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Jogo do Dobble</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            margin: 0;
+            background: #1a1a2e;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        #menu-inicial {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #16213e;
+            padding: 40px 60px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            text-align: center;
+        }
+        #menu-inicial h1 {
+            margin-top: 0;
+            font-size: 36px;
+            color: #e94560;
+        }
+        #menu-inicial p {
+            color: #ccc;
+            margin-bottom: 25px;
+        }
+        .botoes-menu {
+            display: flex;
+            gap: 20px;
+        }
+        .btn-modo {
+            padding: 15px 25px;
+            font-size: 18px;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: transform 0.1s, filter 0.2s;
+        }
+        .btn-modo:hover {
+            transform: scale(1.05);
+            filter: brightness(1.1);
+        }
+        .btn-facil { background: #2ecc71; color: #fff; }
+        .btn-normal { background: #e94560; color: #fff; }
+
+        #hud {
+            display: none;
+            gap: 25px;
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            background: #16213e;
+            padding: 10px 20px;
+            border-radius: 8px;
+        }
+        .v-verde { color: #2ecc71; }
+        .v-vermelho { color: #e74c3c; }
+        .v-amarelo { color: #f1c40f; }
+        .v-azul { color: #3498db; }
+        
+        canvas {
+            display: none;
+            background: #16213e;
+            border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+            cursor: pointer;
+            transition: transform 0.05s ease, box-shadow 0.2s ease;
+        }
+
+        .shake {
+            animation: tremendo 0.25s linear;
+            box-shadow: 0 0 35px rgba(231, 76, 60, 0.8) !important;
+        }
+        .acertou {
+            animation: pulsoVerde 0.35s ease-out;
+        }
+
+        @keyframes tremendo {
+            0% { transform: translate(0, 0); }
+            20% { transform: translate(-8px, 5px); }
+            40% { transform: translate(8px, -5px); }
+            60% { transform: translate(-6px, -3px); }
+            80% { transform: translate(6px, 3px); }
+            100% { transform: translate(0, 0); }
+        }
+
+        @keyframes pulsoVerde {
+            0% { box-shadow: 0 0 0px rgba(46, 204, 113, 0); }
+            50% { box-shadow: 0 0 45px rgba(46, 204, 113, 0.9); transform: scale(1.015); }
+            100% { box-shadow: 0 8px 25px rgba(0,0,0,0.4); transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="menu-inicial">
+        <h1>Dobble Challenge</h1>
+        <p>Escolha a quantidade de cartas para começar:</p>
+        <div class="botoes-menu">
+            <button class="btn-modo btn-facil" onclick="selecionarModo(20)">Fácil (20 Cartas)</button>
+            <button class="btn-modo btn-normal" onclick="selecionarModo(55)">Normal (55 Cartas)</button>
+        </div>
+    </div>
+
+    <div id="hud">
+        <div>Acertos: <span id="v-acertos" class="v-verde">0</span></div>
+        <div>Erros: <span id="v-erros" class="v-vermelho">0</span></div>
+        <div>Restantes: <span id="v-restantes" class="v-amarelo">0</span></div>
+        <div>Tempo: <span id="v-tempo" class="v-azul">00:00</span></div>
+    </div>
+
+    <canvas id="jogo" width="900" height="520"></canvas>
+
+<script>
+const canvas = document.getElementById('jogo');
+const ctx = canvas.getContext('2d');
+
+const SIMBOLOS = [
+    '🍏', '🐸', '🔋', '🌵', '🥑', '🥦', '🎾',
+    '🍇', '🍆', '👾', '🔮', '😈', '🛼', '☂️',
+    '⭐', '🍌', '🧀', '🔔', '👑', '🍋', '🐥',
+    '🍎', '🚗', '🎈', '🥊', '🌶️', '🎯', '🧯',
+    '🐬', '🧢', '💎', '🫐', '🌀', '🚙', '🧿',
+    '🏀', '🎃', '📙', '🦊', '🥕', '🐯', '🥐',
+    '💣', '🕷️', '🖤', '🎩', '🎥', '🎓', '🎬',
+    '🎲', '⚽', '🐼', '⛵', '🥛', '🥚', '🪐', '🍦'
+];
+
+const POSICOES = [
+    { x: 0, y: 0 },
+    { x: 0, y: -75 },
+    { x: 53, y: -53 },
+    { x: 75, y: 0 },
+    { x: 53, y: 53 },
+    { x: 0, y: 75 },
+    { x: -53, y: 53 },
+    { x: -75, y: 0 }
+];
+
+// Tamanhos possíveis da fonte (em pixels)
+const TAMANHOS = [26, 38, 52];
+
+let qtdCartasModo = 55;
+let monte = [];
+let cartaAtual = null;      // Objeto { ids: [...], tamanhos: [...] }
+let proximaCarta = null;    // Objeto { ids: [...], tamanhos: [...] }
+
+let acertos = 0;
+let erros = 0;
+let simboloCerto = null;
+let alvos = [];
+let rodando = false;
+
+let relogio = null;
+let segundos = 0;
+let tInicio = 0;
+let tempos = [];
+
+function selecionarModo(qtd) {
+    qtdCartasModo = qtd;
+    document.getElementById('menu-inicial').style.display = 'none';
+    document.getElementById('hud').style.display = 'flex';
+    canvas.style.display = 'block';
+    iniciar();
+}
+
+function voltarAoMenu() {
+    rodando = false;
+    clearInterval(relogio);
+    document.getElementById('hud').style.display = 'none';
+    canvas.style.display = 'none';
+    document.getElementById('menu-inicial').style.display = 'flex';
+}
+
+function gerarBaralho(limite) {
+    const n = 7;
+    let res = [];
+
+    let c1 = [0];
+    for (let i = 1; i <= n; i++) c1.push(i);
+    res.push(c1);
+
+    for (let j = 0; j < n; j++) {
+        let c = [0];
+        for (let k = 0; k < n; k++) {
+            c.push(n + 1 + n * j + k);
+        }
+        res.push(c);
+    }
+
+    for (let i = 0; i < n; i++) {
+        for (let j = 0; j < n; j++) {
+            let c = [i + 1];
+            for (let k = 0; k < n; k++) {
+                c.push(n + 1 + n * k + (i * k + j) % n);
+            }
+            res.push(c);
+        }
+    }
+
+    let limpas = res.filter(c => new Set(c).size === c.length);
+    let baralhoBase = limpas.sort(() => Math.random() - 0.5).slice(0, limite);
+
+    // Mapeia cada carta para incluir uma lista de tamanhos aleatórios
+    return baralhoBase.map(ids => ({
+        ids: ids,
+        tamanhos: ids.map(() => TAMANHOS[Math.floor(Math.random() * TAMANHOS.length)])
+    }));
+}
+
+function iniciar() {
+    monte = gerarBaralho(qtdCartasModo);
+    cartaAtual = monte.pop();
+    proximaCarta = null;
+
+    acertos = 0;
+    erros = 0;
+    segundos = 0;
+    tempos = [];
+    rodando = true;
+
+    document.getElementById('v-acertos').innerText = acertos;
+    document.getElementById('v-erros').innerText = erros;
+    document.getElementById('v-restantes').innerText = monte.length;
+
+    clearInterval(relogio);
+    relogio = setInterval(() => {
+        if (rodando) {
+            segundos++;
+            let m = String(Math.floor(segundos / 60)).padStart(2, '0');
+            let s = String(segundos % 60).padStart(2, '0');
+            document.getElementById('v-tempo').innerText = `${m}:${s}`;
+        }
+    }, 1000);
+
+    renderRodada();
+}
+
+function renderRodada() {
+    alvos = [];
+
+    if (monte.length === 0) {
+        finalizar();
+        return;
+    }
+
+    proximaCarta = monte.pop();
+    document.getElementById('v-restantes').innerText = monte.length;
+
+    simboloCerto = cartaAtual.ids.find(s => proximaCarta.ids.includes(s));
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    desenharBase(260, 260);
+    desenharBase(640, 260);
+
+    // Renderiza Carta Atual (Esquerda) com seus tamanhos preservados
+    cartaAtual.ids.forEach((id, i) => {
+        let x = 260 + POSICOES[i].x;
+        let y = 260 + POSICOES[i].y;
+        let tam = cartaAtual.tamanhos[i];
+        desenharEmoji(SIMBOLOS[id], x, y, tam);
+    });
+
+    // Renderiza Nova Carta (Direita) com seus tamanhos próprios
+    proximaCarta.ids.forEach((id, i) => {
+        let x = 640 + POSICOES[i].x;
+        let y = 260 + POSICOES[i].y;
+        let tam = proximaCarta.tamanhos[i];
+        desenharEmoji(SIMBOLOS[id], x, y, tam);
+        
+        // Raio de clique proporcional ao tamanho do emoji
+        alvos.push({ x: x, y: y, r: tam * 0.7, id: id });
+    });
+
+    tInicio = performance.now();
+}
+
+function desenharBase(x, y) {
+    ctx.beginPath();
+    ctx.arc(x, y, 160, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f3460';
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#e94560';
+    ctx.stroke();
+}
+
+function desenharEmoji(str, x, y, tamanho) {
+    ctx.font = `${tamanho}px serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(str, x, y);
+}
+
+function efeitoAcerto() {
+    canvas.classList.remove('acertou', 'shake');
+    void canvas.offsetWidth;
+    canvas.classList.add('acertou');
+}
+
+function efeitoErro() {
+    canvas.classList.remove('shake', 'acertou');
+    void canvas.offsetWidth;
+    canvas.classList.add('shake');
+}
+
+function finalizar() {
+    rodando = false;
+    clearInterval(relogio);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    let m = String(Math.floor(segundos / 60)).padStart(2, '0');
+    let s = String(segundos % 60).padStart(2, '0');
+
+    let media = "N/A";
+    if (tempos.length > 0) {
+        let soma = tempos.reduce((a, b) => a + b, 0);
+        media = (soma / tempos.length).toFixed(2) + 's';
+    }
+
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 36px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText('🎉 Fim de Jogo! 🎉', canvas.width / 2, 120);
+
+    ctx.font = '22px Arial';
+    ctx.fillText(`Tempo Total: ${m}:${s}`, canvas.width / 2, 180);
+    ctx.fillText(`Acertos: ${acertos}`, canvas.width / 2, 220);
+    ctx.fillText(`Erros: ${erros}`, canvas.width / 2, 260);
+
+    ctx.fillStyle = '#f1c40f';
+    ctx.font = 'bold 24px Arial';
+    ctx.fillText(`⚡ Média por Jogada: ${media}`, canvas.width / 2, 310);
+
+    ctx.fillStyle = '#2ecc71';
+    ctx.fillRect(canvas.width / 2 - 180, 370, 160, 50);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 16px Arial';
+    ctx.fillText('JOGAR DE NOVO', canvas.width / 2 - 100, 401);
+
+    ctx.fillStyle = '#e94560';
+    ctx.fillRect(canvas.width / 2 + 20, 370, 160, 50);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 16px Arial';
+    ctx.fillText('MENU INICIAL', canvas.width / 2 + 100, 401);
+}
+
+canvas.addEventListener('click', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    if (!rodando) {
+        if (x >= canvas.width / 2 - 180 && x <= canvas.width / 2 - 20 &&
+            y >= 370 && y <= 420) {
+            iniciar();
+        }
+        else if (x >= canvas.width / 2 + 20 && x <= canvas.width / 2 + 180 &&
+                 y >= 370 && y <= 420) {
+            voltarAoMenu();
+        }
+        return;
+    }
+
+    for (let item of alvos) {
+        let dist = Math.hypot(x - item.x, y - item.y);
+        if (dist < item.r) {
+            if (item.id === simboloCerto) {
+                efeitoAcerto();
+                tempos.push((performance.now() - tInicio) / 1000);
+                acertos++;
+                document.getElementById('v-acertos').innerText = acertos;
+                cartaAtual = proximaCarta; // A carta da direita (com seus tamanhos mantidos) vira a da esquerda
+            } else {
+                efeitoErro();
+                erros++;
+                document.getElementById('v-erros').innerText = erros;
+            }
+            renderRodada();
+            break;
+        }
+    }
+});
+</script>
+
+</body>
+</html>
