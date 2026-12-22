@@ -3,16 +3,12 @@ import random
 import time
 import pygame
 
-# Dobble Challenge - conversao de HTML/CSS/JavaScript para Python + Pygame
-# Instale a dependencia com: pip install pygame
-# Execute com: python dobble_challenge.py
-
 pygame.init()
 
 LARGURA, ALTURA = 1100, 720
 FPS = 60
 
-# Paleta original do jogo
+# paleta de cores
 FUNDO = (26, 26, 46)          # #1a1a2e
 PAINEL = (22, 33, 62)         # #16213e
 CARTA = (15, 52, 96)          # #0f3460
@@ -28,9 +24,7 @@ TELA = pygame.display.set_mode((LARGURA, ALTURA))
 pygame.display.set_caption("Dobble Challenge")
 RELOGIO = pygame.time.Clock()
 
-# O jogo original usa emojis. No Windows, Segoe UI Emoji costuma estar disponível.
-# Se algum símbolo nao aparecer, instale uma fonte com suporte a emojis ou substitua
-# os caracteres abaixo por imagens PNG.
+# fontes
 FONTES_EMOJI = ["Segoe UI Emoji", "Noto Color Emoji", "Apple Color Emoji", "DejaVu Sans"]
 FONTE_TEXTO = pygame.font.SysFont("Arial", 24)
 FONTE_TEXTO_NEGRITO = pygame.font.SysFont("Arial", 24, bold=True)
@@ -62,7 +56,7 @@ POSICOES = [
 ]
 TAMANHOS = [26, 38, 52]
 
-# Estados
+# estados
 MENU = "menu"
 JOGO = "jogo"
 RESULTADO = "resultado"
@@ -86,7 +80,8 @@ efeito_tipo = None
 efeito_inicio = 0.0
 deslocamento_erro = 0
 
-# Areas dos botoes
+# areas
+dos botoes
 botao_facil = pygame.Rect(250, 390, 260, 72)
 botao_normal = pygame.Rect(590, 390, 260, 72)
 botao_reiniciar = pygame.Rect(350, 525, 190, 58)
@@ -150,7 +145,7 @@ def preparar_rodada():
     global estado, proxima_carta, simbolo_certo, inicio_jogada, alvos, duracao_final
 
     alvos = []
-    # Mantem o comportamento da versao original: ao acabar o monte, encerra.
+    # quando acaba o monte, o jogo tbm encerra
     if len(monte) == 0:
         duracao_final = time.perf_counter() - inicio_partida
         estado = RESULTADO
@@ -213,7 +208,7 @@ def desenhar_menu():
     TELA.fill(FUNDO)
     painel = pygame.Rect(170, 165, 760, 420)
     pygame.draw.rect(TELA, PAINEL, painel, border_radius=18)
-    # Sombra discreta
+    # sombras
     sombra = pygame.Surface((painel.width + 30, painel.height + 30), pygame.SRCALPHA)
     pygame.draw.rect(sombra, (0, 0, 0, 90), sombra.get_rect(), border_radius=22)
     TELA.blit(sombra, (painel.x - 15, painel.y + 8))
@@ -230,7 +225,7 @@ def desenhar_jogo():
     TELA.fill(FUNDO)
     desenhar_hud()
 
-    # Efeito de erro: pequeno deslocamento horizontal e brilho vermelho.
+    # efeito de tentativa errada: pequeno deslocamento horizontal e brilho vermelho.
     deslocamento = 0
     agora = time.perf_counter()
     if efeito_tipo == "erro":
